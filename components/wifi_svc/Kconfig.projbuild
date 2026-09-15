@@ -1,0 +1,16 @@
+menu "ZotBins Wi-Fi"
+
+config ZB_WIFI_SSID
+    string "Wi-Fi SSID"
+    default ""
+    help
+        Network the bin joins at boot. Set this with `idf.py menuconfig`; it
+        lands in sdkconfig, which is machine-local and must stay out of git.
+
+config ZB_WIFI_PASSWORD
+    string "Wi-Fi password"
+    default ""
+    help
+        Leave empty for an open network.
+
+endmenu

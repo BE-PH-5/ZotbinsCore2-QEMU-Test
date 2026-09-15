@@ -1,0 +1,55 @@
+# Reproducible project configuration.
+#
+# sdkconfig itself is generated from this file and should NOT be committed:
+# it is machine-local, and committing it is how Wi-Fi credentials leaked out of
+# the previous firmware. Put shared settings here; put secrets in menuconfig.
+
+CONFIG_IDF_TARGET="esp32"
+
+# --- Flash and partitions -------------------------------------------------
+# Wi-Fi plus the BLE stack does not fit the 1 MB app partition of the default
+# 2 MB layout. Must match the real module; check with `esptool.py flash_id`.
+CONFIG_ESPTOOLPY_FLASHSIZE_4MB=y
+CONFIG_ESPTOOLPY_FLASHSIZE="4MB"
+CONFIG_PARTITION_TABLE_CUSTOM=y
+CONFIG_PARTITION_TABLE_CUSTOM_FILENAME="partitions.csv"
+
+# --- Bluetooth Low Energy -------------------------------------------------
+# NimBLE rather than Bluedroid: roughly 30 KB less RAM and much less flash,
+# and it is the supported host for BLE-only designs.
+CONFIG_BT_ENABLED=y
+CONFIG_BT_NIMBLE_ENABLED=y
+CONFIG_BT_NIMBLE_ROLE_PERIPHERAL=y
+CONFIG_BT_NIMBLE_ROLE_BROADCASTER=y
+CONFIG_BT_NIMBLE_ROLE_CENTRAL=n
+CONFIG_BT_NIMBLE_ROLE_OBSERVER=n
+CONFIG_BT_NIMBLE_MAX_CONNECTIONS=1
+
+# --- Radio coexistence ----------------------------------------------------
+# One 2.4 GHz radio is time-shared between Wi-Fi and BT. Without this the two
+# stacks corrupt each other's air time.
+CONFIG_ESP_COEX_SW_COEXIST_ENABLE=y
+
+# --- Wi-Fi ----------------------------------------------------------------
+CONFIG_ESP_WIFI_STATIC_RX_BUFFER_NUM=8
+CONFIG_ESP_WIFI_DYNAMIC_RX_BUFFER_NUM=16
+CONFIG_ESP_WIFI_TX_BUFFER_TYPE=1
+CONFIG_ESP_WIFI_DYNAMIC_TX_BUFFER_NUM=16
+
+# --- Runtime safety -------------------------------------------------------
+# A deployed bin has nobody watching the console, so failures must be loud,
+# self-describing and self-recovering.
+
+# Panic reboots instead of halting at a prompt forever.
+CONFIG_ESP_SYSTEM_PANIC_PRINT_REBOOT=y
+
+# Stack canaries turn a silent overflow into a panic that names the offending
+# task. Every pipeline stage runs on bin_task's 3584-byte stack, so this is the
+# failure mode most likely to appear as stages are added.
+CONFIG_FREERTOS_CHECK_STACKOVERFLOW_CANARY=y
+
+# Task watchdog: catches a wedged task rather than letting the bin sit silently
+# alive but unresponsive.
+CONFIG_ESP_TASK_WDT_EN=y
+CONFIG_ESP_TASK_WDT_INIT=y
+CONFIG_ESP_TASK_WDT_TIMEOUT_S=10

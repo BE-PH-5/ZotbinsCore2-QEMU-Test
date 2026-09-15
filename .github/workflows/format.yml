@@ -1,0 +1,22 @@
+name: Format
+
+on:
+  push:
+  pull_request:
+
+jobs:
+  clang-format:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      # No exclusions: this project vendors no third-party sources, so every
+      # file under components/ and main/ is ours and is expected to conform.
+      - name: Check formatting
+        uses: DoozyX/clang-format-lint-action@v0.18.1
+        with:
+          source: 'components main'
+          extensions: 'c,h,cpp,hpp'
+          clangFormatVersion: 18
+          style: file

@@ -1,0 +1,96 @@
+# ---------------------------------------------------------------------------
+# Secrets. Keep this block first and do not weaken it.
+#
+# The previous firmware committed its sdkconfig with a live Wi-Fi SSID and
+# password in it, and the file stayed in git history afterwards. sdkconfig is
+# generated from sdkconfig.defaults and is machine-local; it is never the file
+# you want to share.
+# ---------------------------------------------------------------------------
+sdkconfig
+sdkconfig.old
+!sdkconfig.defaults
+
+# AWS IoT / TLS material
+*.pem
+*.key
+*.crt
+*.csr
+*.der
+*.p12
+*.pfx
+aws.url
+credentials/
+
+# ---------------------------------------------------------------------------
+# Reference material, not part of this project
+#
+# tmp/ZotbinsCore is a clone of the previous firmware kept for reference. It is
+# ~79 MB and carries its own .git, so committing it would either bloat this
+# repository or create a broken gitlink. Leading slash: root only.
+# ---------------------------------------------------------------------------
+/tmp/
+
+# ---------------------------------------------------------------------------
+# Build output
+# ---------------------------------------------------------------------------
+build/
+**/build/
+*.o
+*.a
+*.elf
+*.map
+flasher_args.json
+
+# CMake
+CMakeCache.txt
+CMakeFiles/
+cmake_install.cmake
+
+# ESP-IDF component manager. dependencies.lock IS tracked: it pins the exact
+# component versions a build resolved to.
+managed_components/
+**/managed_components/
+.component_hash
+
+# ---------------------------------------------------------------------------
+# Tooling
+# ---------------------------------------------------------------------------
+# Language server output. Note the trailing slash: the .clangd *file* at the
+# repository root is configuration and is tracked; .clangd/ is a cache.
+.clangd/
+.ccls-cache/
+compile_commands.json
+.cache/
+
+# VS Code. The ESP-IDF extension writes absolute toolchain paths into
+# settings.json and c_cpp_properties.json, so these files are per-machine
+# rather than per-project. Un-ignore individual files here if the team decides
+# a particular one is worth sharing.
+#
+# Note .vscode/* rather than .vscode/ : git does not descend into an ignored
+# directory, so a negation inside one never fires.
+.vscode/*
+!.vscode/extensions.json
+
+# Python
+__pycache__/
+*.py[cod]
+venv/
+.venv/
+
+# ---------------------------------------------------------------------------
+# Editor and OS noise
+# ---------------------------------------------------------------------------
+*~
+*.swp
+*.swo
+*.bak
+*.tmp
+*.log
+
+.DS_Store
+.AppleDouble
+.LSOverride
+Thumbs.db
+ehthumbs.db
+Desktop.ini
