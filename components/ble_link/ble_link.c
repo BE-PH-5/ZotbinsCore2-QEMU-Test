@@ -130,6 +130,10 @@ static void default_name(char *out, size_t len)
 
 esp_err_t ble_link_start(const char *name)
 {
+    (void)name;
+    return ESP_ERR_NOT_SUPPORTED;
+}
+{
     if (name != NULL && name[0] != '\0')
     {
         strlcpy(s_name, name, sizeof(s_name));
