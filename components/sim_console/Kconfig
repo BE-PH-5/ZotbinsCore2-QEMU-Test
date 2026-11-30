@@ -8,4 +8,13 @@ config ZB_SIM_SENSORS
         their pins and take fake readings typed into the serial console
         instead (see sim_console.c). leave this off for real boards
 
+config ZB_SIM_INA219
+    bool "Fake INA219 power sensors inside the firmware"
+    depends on ZB_SIM_SENSORS
+    default y
+    help
+        the ina219 driver talks to fake chips in firmware instead of i2c.
+        turn this off once qemu has an ina219 model (guide P15), then the
+        real i2c code runs against the emulated chip instead
+
 endmenu

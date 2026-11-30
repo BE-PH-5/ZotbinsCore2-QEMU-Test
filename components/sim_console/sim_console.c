@@ -5,6 +5,8 @@
 //   beam <dur_ms> [gap_ms]   item passes the beam: break for dur_ms, starting gap_ms after the last edge (default 1000)
 //   dist <mm> [mm ...]       queue up readings for the next ultrasonic pings
 //   dist none                clear the queue so the next pings time out
+//   power <in|out> <bus_mV> <current_mA>   what the fake ina219 on that v/i board sees
+//   power <in|out> none      that ina219 stops answering on i2c
 // every command answers with "SIM ok ..." or "SIM err ..." so a test knows it landed
 
 #include "sim_console.h"
@@ -22,6 +24,7 @@
 #include "freertos/task.h"
 
 #include "fullness_sensor.h"
+#include "power_sensor.h"
 #include "usage_sensor.h"
 
 // fake clock for beam edges, in us. starts at 10 s so it never looks like boot time
@@ -79,6 +82,50 @@ static void handle_line(char *line)
         printf("SIM ok dist n=%d\n", n);
         return;
     }
+
+#if CONFIG_ZB_SIM_INA219
+    if (strcmp(cmd, "power") == 0)
+    {
+        char *which = strtok(NULL, " ");
+        char *a = strtok(NULL, " ");
+        char *b = strtok(NULL, " ");
+        power_ch_t ch;
+        if (which != NULL && strcmp(which, "in") == 0)
+        {
+            ch = POWER_IN;
+        }
+        else if (which != NULL && strcmp(which, "out") == 0)
+        {
+            ch = POWER_OUT;
+        }
+        else
+        {
+            printf("SIM err power needs in or out\n");
+            return;
+        }
+
+        if (a != NULL && strcmp(a, "none") == 0)
+        {
+            power_sensor_sim_set(ch, false, 0, 0);
+            printf("SIM ok power %s none\n", which);
+            return;
+        }
+        if (a == NULL || b == NULL)
+        {
+            printf("SIM err power needs <bus_mV> <current_mA>\n");
+            return;
+        }
+        const long bus_mv = strtol(a, NULL, 10);
+        const long current_ma = strtol(b, NULL, 10);
+        if (power_sensor_sim_set(ch, true, (int32_t)bus_mv, (int32_t)current_ma) != ESP_OK)
+        {
+            printf("SIM err power out of range (0..26000 mV, shunt within +-320 mV)\n");
+            return;
+        }
+        printf("SIM ok power %s %ld %ld\n", which, bus_mv, current_ma);
+        return;
+    }
+#endif
 
     printf("SIM err unknown '%s'\n", cmd);
 }

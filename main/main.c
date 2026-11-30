@@ -28,6 +28,7 @@
 #include "bin_types.h"
 #include "board_pins.h"
 #include "fullness_sensor.h"
+#include "power_sensor.h"
 #include "usage_sensor.h"
 #include "wifi_svc.h"
 #include "sim_console.h"
@@ -63,6 +64,23 @@ static const bin_stage_t k_stages[] = {
         .pre_delay_ms = SETTLE_MS,
         .required = false,
         .valid_bit = BIN_VALID_FULLNESS,
+    },
+    // the two v/i boards. no settle time, fullness already waited for the item to land
+    {
+        .name = "power_in",
+        .init = power_in_stage_init,
+        .run = power_in_stage_run,
+        .pre_delay_ms = 0,
+        .required = false,
+        .valid_bit = BIN_VALID_POWER_IN,
+    },
+    {
+        .name = "power_out",
+        .init = power_out_stage_init,
+        .run = power_out_stage_run,
+        .pre_delay_ms = 0,
+        .required = false,
+        .valid_bit = BIN_VALID_POWER_OUT,
     },
 };
 
@@ -216,6 +234,16 @@ void app_main(void)
         .max_spread_mm = 150,
     };
     ESP_ERROR_CHECK(fullness_sensor_configure(&fullness_cfg));
+
+    // the v/i boards: PowerSensor v3 (INA219, R4 = 0.1 ohm shunt)
+    // addresses are the plan (0x40 in, 0x41 out), today both boards are 0x40 and the designer is changing it
+    // current_lsb 100 uA covers the whole +-320 mV range the chip powers up in (3.2 A with 0.1 ohm)
+    // TODO: swap in the real max current per board once we know it
+    ESP_ERROR_CHECK(power_sensor_bus_init(I2C_NUM_0, PIN_I2C_SDA, PIN_I2C_SCL));
+    const ina219_cfg_t power_in_cfg = {.addr = 0x40, .shunt_mohm = 100, .current_lsb_ua = 100};
+    const ina219_cfg_t power_out_cfg = {.addr = 0x41, .shunt_mohm = 100, .current_lsb_ua = 100};
+    ESP_ERROR_CHECK(ina219_configure(POWER_IN, &power_in_cfg));
+    ESP_ERROR_CHECK(ina219_configure(POWER_OUT, &power_out_cfg));
 
     ESP_ERROR_CHECK(pipeline_init());
 

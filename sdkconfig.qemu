@@ -2,3 +2,5 @@
 CONFIG_BT_ENABLED=n
 # fake sensors from the serial console
 CONFIG_ZB_SIM_SENSORS=y
+# fake ina219 power sensors in firmware (turn off once qemu has an ina219 model)
+CONFIG_ZB_SIM_INA219=y

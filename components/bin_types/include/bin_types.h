@@ -16,6 +16,8 @@
 #define BIN_VALID_FULLNESS (1u << 0)
 #define BIN_VALID_WEIGHT (1u << 1)
 #define BIN_VALID_IMAGE (1u << 2)
+#define BIN_VALID_POWER_IN (1u << 3)
+#define BIN_VALID_POWER_OUT (1u << 4)
 
 /**
  * @brief One disposal event and everything measured about it.
@@ -31,6 +33,11 @@ typedef struct
 
     float fullness_pct; //!< 0..100, valid iff BIN_VALID_FULLNESS.
     float weight_g;     //!< grams, valid iff BIN_VALID_WEIGHT.
+
+    float in_bus_v;       //!< volts on the input-side v/i board, valid iff BIN_VALID_POWER_IN.
+    float in_current_ma;  //!< mA through the input-side shunt, valid iff BIN_VALID_POWER_IN.
+    float out_bus_v;      //!< volts on the output-side v/i board, valid iff BIN_VALID_POWER_OUT.
+    float out_current_ma; //!< mA through the output-side shunt, valid iff BIN_VALID_POWER_OUT.
 } bin_reading_t;
 
 /**
