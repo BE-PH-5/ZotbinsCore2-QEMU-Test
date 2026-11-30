@@ -130,10 +130,6 @@ static void default_name(char *out, size_t len)
 
 esp_err_t ble_link_start(const char *name)
 {
-    (void)name;
-    return ESP_ERR_NOT_SUPPORTED;
-}
-{
     if (name != NULL && name[0] != '\0')
     {
         strlcpy(s_name, name, sizeof(s_name));
@@ -192,8 +188,11 @@ esp_err_t ble_link_stop(void)
 
 /* bluetooth is off in this build (the qemu build turns it off because qemu has no bt hardware)
  * these stubs keep the same api so main.c doesn't change */
-esp_err_t ble_link_start(const char *name) { (void)name; return ESP_ERR_NOT_SUPPORTED; }
-bool ble_link_is_advertising(void) { return false; }
+esp_err_t ble_link_start(const char *name)
+{
+    (void)name;
+    return ESP_ERR_NOT_SUPPORTED;
+}bool ble_link_is_advertising(void) { return false; }
 const char *ble_link_name(void) { return ""; }
 esp_err_t ble_link_stop(void) { return ESP_ERR_NOT_SUPPORTED; }
 
