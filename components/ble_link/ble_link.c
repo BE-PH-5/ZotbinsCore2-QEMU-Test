@@ -192,7 +192,8 @@ esp_err_t ble_link_start(const char *name)
 {
     (void)name;
     return ESP_ERR_NOT_SUPPORTED;
-}bool ble_link_is_advertising(void) { return false; }
+}
+bool ble_link_is_advertising(void) { return false; }
 const char *ble_link_name(void) { return ""; }
 esp_err_t ble_link_stop(void) { return ESP_ERR_NOT_SUPPORTED; }
 
