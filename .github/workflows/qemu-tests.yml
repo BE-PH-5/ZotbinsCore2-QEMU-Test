@@ -1,0 +1,31 @@
+# runs the zotbinscore2 sim tests in qemu on every push and pull request
+# this is my workflow; chad's build.yml (esp-idf 5.5.1 build check) is separate and untouched
+name: qemu-tests
+
+on: [push, pull_request]
+
+jobs:
+  qemu-tests:
+    runs-on: ubuntu-latest
+    container: espressif/idf:v6.1.1   # same esp-idf as my laptop; this image also has qemu installed
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Build for QEMU and run the sim tests
+        shell: bash
+        run: |
+          . $IDF_PATH/export.sh
+          pip install "pytest-embedded-idf~=2.0" "pytest-embedded-qemu~=2.0"
+          idf.py -DSDKCONFIG_DEFAULTS="sdkconfig.defaults;sdkconfig.qemu" set-target esp32
+          idf.py build
+          pytest pytest_zotbins_sim.py --embedded-services idf,qemu --target esp32 --app-path . --junitxml=report.xml -o junit_family=xunit1
+
+      - name: Save test report and QEMU logs
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: qemu-test-logs
+          path: |
+            report.xml
+            /tmp/pytest-embedded/
+          if-no-files-found: ignore
