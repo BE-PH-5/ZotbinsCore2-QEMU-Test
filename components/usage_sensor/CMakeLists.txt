@@ -1,3 +1,3 @@
 idf_component_register(SRCS "usage_sensor.c"
                        INCLUDE_DIRS "include"
-                       REQUIRES driver freertos esp_timer)
+                       REQUIRES esp_driver_gpio freertos esp_timer)

@@ -32,6 +32,48 @@ static portMUX_TYPE s_mux = portMUX_INITIALIZER_UNLOCKED;
  * If this poll loop is preempted we overshoot the echo and read too far, which
  * the median in fullness_read() absorbs. Losing an item never would be.
  */
+#if CONFIG_ZB_SIM_SENSORS
+// qemu has no gpio to ping with, so a ping just takes the next queued distance
+// everything after the ping (median, spread warning, percent math) is the real code
+#define SIM_Q_LEN 32
+static uint32_t s_sim_mm[SIM_Q_LEN];
+static int s_sim_head, s_sim_n;
+
+esp_err_t fullness_sensor_sim_push_mm(uint32_t mm)
+{
+    if (s_sim_n == SIM_Q_LEN)
+    {
+        return ESP_ERR_NO_MEM;
+    }
+    taskENTER_CRITICAL(&s_mux);
+    s_sim_mm[(s_sim_head + s_sim_n) % SIM_Q_LEN] = mm;
+    s_sim_n++;
+    taskEXIT_CRITICAL(&s_mux);
+    return ESP_OK;
+}
+
+void fullness_sensor_sim_clear(void)
+{
+    taskENTER_CRITICAL(&s_mux);
+    s_sim_n = 0;
+    taskEXIT_CRITICAL(&s_mux);
+}
+
+static esp_err_t hcsr04_measure_mm(uint32_t *out_mm)
+{
+    esp_err_t err = ESP_ERR_TIMEOUT; // nothing queued = sensor never answered
+    taskENTER_CRITICAL(&s_mux);
+    if (s_sim_n > 0)
+    {
+        *out_mm = s_sim_mm[s_sim_head];
+        s_sim_head = (s_sim_head + 1) % SIM_Q_LEN;
+        s_sim_n--;
+        err = ESP_OK;
+    }
+    taskEXIT_CRITICAL(&s_mux);
+    return err;
+}
+#else
 static esp_err_t hcsr04_measure_mm(uint32_t *out_mm)
 {
     portENTER_CRITICAL(&s_mux);
@@ -70,6 +112,7 @@ static esp_err_t hcsr04_measure_mm(uint32_t *out_mm)
     *out_mm = (uint32_t)((esp_timer_get_time() - t_echo) * US_NUM / US_DEN);
     return ESP_OK;
 }
+#endif
 
 static void sort_u32(uint32_t *a, int n)
 {

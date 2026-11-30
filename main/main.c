@@ -30,6 +30,7 @@
 #include "fullness_sensor.h"
 #include "usage_sensor.h"
 #include "wifi_svc.h"
+#include "sim_console.h"
 
 static const char *TAG = "bin";
 
@@ -219,6 +220,9 @@ void app_main(void)
     ESP_ERROR_CHECK(pipeline_init());
 
     xTaskCreate(bin_task, "bin", 3584, NULL, 5, NULL);
+
+    // qemu only: fake sensors fed from the serial console (empty function otherwise)
+    sim_console_start();
 
     ESP_LOGI(TAG, "startup complete, %lu bytes free",
              (unsigned long)esp_get_free_heap_size());

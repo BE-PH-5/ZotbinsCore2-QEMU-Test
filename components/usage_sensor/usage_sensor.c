@@ -151,3 +151,12 @@ uint32_t usage_count(void)
 {
     return s_count;
 }
+
+#if CONFIG_ZB_SIM_SENSORS
+esp_err_t usage_sensor_sim_edge(bool broken, int64_t t_us)
+{
+    // same thing the isr does, except the test picks the time and the level
+    const edge_t e = {.t_us = t_us, .broken = broken};
+    return (xQueueSend(s_edge_q, &e, 0) == pdTRUE) ? ESP_OK : ESP_ERR_NO_MEM;
+}
+#endif

@@ -1,0 +1,11 @@
+menu "ZotBins simulation (QEMU)"
+
+config ZB_SIM_SENSORS
+    bool "Simulated sensors driven from the serial console"
+    default n
+    help
+        only for running in qemu. the breakbeam and ultrasonic stop using
+        their pins and take fake readings typed into the serial console
+        instead (see sim_console.c). leave this off for real boards
+
+endmenu

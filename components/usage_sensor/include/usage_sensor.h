@@ -45,3 +45,11 @@ bool usage_wait(uint32_t *count_out, int64_t *t_us_out, TickType_t timeout);
 
 /** @brief Items counted since boot. */
 uint32_t usage_count(void);
+
+#include "sdkconfig.h"
+#if CONFIG_ZB_SIM_SENSORS
+// qemu only: push a fake beam edge into the same queue the isr uses,
+// so the real debounce logic in usage_wait() runs on it
+// broken = true when the beam gets blocked, t_us = when it happened
+esp_err_t usage_sensor_sim_edge(bool broken, int64_t t_us);
+#endif

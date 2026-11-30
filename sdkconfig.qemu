@@ -1,0 +1,4 @@
+# QEMU build only: QEMU has no Bluetooth hardware, and BT init asserts there
+CONFIG_BT_ENABLED=n
+# fake sensors from the serial console
+CONFIG_ZB_SIM_SENSORS=y

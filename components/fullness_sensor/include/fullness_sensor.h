@@ -27,6 +27,14 @@ esp_err_t fullness_sensor_configure(const fullness_cfg_t *cfg);
 /** @brief Median-filtered percentage, 0..100. Blocks for roughly samples*gap_ms. */
 esp_err_t fullness_read(float *pct_out);
 
+#include "sdkconfig.h"
+#if CONFIG_ZB_SIM_SENSORS
+// qemu only: queue up the distances the next pings will "measure"
+// an empty queue makes the ping time out, like a sensor that never answers
+esp_err_t fullness_sensor_sim_push_mm(uint32_t mm);
+void fullness_sensor_sim_clear(void);
+#endif
+
 /* --- Pipeline stage hooks (see bin_types.h) --- */
 esp_err_t fullness_stage_init(void);
 esp_err_t fullness_stage_run(bin_reading_t *r);
