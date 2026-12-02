@@ -10,7 +10,7 @@ It's opt-in. A normal build for a real board doesn't change (sim off, Bluetooth 
 
 ## How it works
 
-QEMU doesn't emulate GPIO pins, so the test acts as the sensors. I only replaced the two lowest-level pieces: the beam interrupt and the ultrasonic ping. Everything above that is Chad's code, untouched.
+QEMU doesn't emulate GPIO pins, so the test acts as the sensors. For the beam and the ultrasonic I only replaced the two lowest-level pieces: the beam interrupt and the ultrasonic ping. Everything above that (the filters, the stage table, the fullness math) is Chad's code, untouched.
 
 ```
 pytest types "beam 50"
@@ -39,7 +39,7 @@ item passes the beam
 
 The camera stage is off by default on a real board (`CONFIG_ZB_CAMERA_LINK`), so the firmware behaves exactly like before until the camera module exists. The QEMU build turns it on. The code is compiled either way, so Chad's Build check still covers it.
 
-The stage only waits for the ack, not the class, so a slow server never holds up counting the next item. If there's no ack it resends the same frame (same seq) up to 3 times, then gives up and the item still counts. The camera module side is its own repo (zb-camera-module), and its tests run both boards together.
+The stage only waits for the ack, not the class, so a slow server never holds up counting the next item. If there's no ack it sends the same frame again (same seq), up to 3 sends in total, then gives up and the item still counts. The camera module side is its own repo (zb-camera-module), and its tests run both boards together.
 
 ## What I changed
 
@@ -100,9 +100,9 @@ To make sure the tests actually catch something, I planted bugs one at a time (t
 
 For the camera link I planted these, and each failed a test: a resend getting a new seq number, no check for a repeated result, and the item number written big endian. In the camera module repo, the two-board test also caught the camera side bumping the format version without main.
 
-## CI results (Nov 29, 2026)
+## CI results (Dec 1, 2026, commit c644919)
 
-- `qemu-tests` (mine): green on this branch, and red on a test branch where I set the tumble window to 100 ms
+- `qemu-tests` (mine): green on this branch. On Nov 29 it went red on a test branch where I set the tumble window to 100 ms, so I know it can fail
 - `Build` (Chad's, ESP-IDF 5.5.1): green, so my changes still build on the team's version
 - `Format` (Chad's clang-format check): green
 
@@ -112,8 +112,8 @@ For the camera link I planted these, and each failed a test: a resend getting a 
 - **Pins, wiring and timing.** This only tests logic. Whether the board actually connects the sensors to the pins in `board_pins.h` has to be checked in KiCad and on hardware.
 - **The GPIO expander.** This follows `main`, which has no expander. If the beam ends up going through one, the sim hooks move into that driver, but the tests stay the same.
 - **Bin size.** The 750 mm and 100 mm in `main.c` are marked "TODO: measure on the real bin". The fullness test uses whatever `main.c` says, so if those change, the expected 46% changes too.
-- **The power sensors are faked inside the firmware.** The fake follows the datasheet, but it isn't real I2C traffic. The next step is a QEMU model of the INA219 (practice problem P15): set `CONFIG_ZB_SIM_INA219=n` and the driver's real I2C code runs against the emulated chip instead. Right now, with that off and no model yet, both power stages fail at boot and get disabled, and everything else keeps running.
-- **Power settings are placeholders.** The addresses (0x40 in, 0x41 out) are the plan, but today both boards are 0x40 and the designer is changing it. The 100 uA current step covers the full range the chip starts in (3.2 A with 0.1 ohm) and should change once we know the max current per board. The I2C pins are made up because the newest main board doesn't have an I2C bus yet.
+- **The power sensors are faked inside the firmware.** The fake follows the datasheet, but it isn't real I2C traffic. The next step is a QEMU model of the INA219: set `CONFIG_ZB_SIM_INA219=n` and the driver's real I2C code runs against the emulated chip instead. Right now, with that off and no model yet, both power stages fail at boot and get disabled, and everything else keeps running.
+- **Power settings are placeholders.** The addresses (0x40 in, 0x41 out) are the plan, but today both boards are 0x40 and the designer is changing it. The 100 uA current step covers the full range the chip starts in (3.2 A with 0.1 ohm) and should change once we know the max current per board. The I2C pins are made up because the newest main board doesn't have an I2C bus yet. The power stages don't have an off switch like the camera stage, so a real board built from this branch sets up I2C on 21 and 19 at boot (with no INA219 there, both stages fail at boot and switch off, and everything else runs). On the ESP-WROVER Custom board files I checked, 19 and 21 are camera data lines, so pick the real pins before flashing a board that still has the camera.
 - **The camera flow is my assumption.** Request, ack, then the class later is how I read the meeting diagram. If the main controller has to wait for the class (for example to sort the item with the servos), the stage waits for the RESULT instead of the ack. That's a change in `camera_link.c`, and the frame format stays the same.
 - The tests pass with ESP-IDF 6.1.1 (Linux and Windows) and 5.5.1 (Linux), and the real-board build compiles on both, so this doesn't decide the 5.5.1 vs 6 question either way.
 
@@ -129,15 +129,15 @@ I didn't make this up from scratch. Each piece is a pattern other people already
 
 - **pytest + QEMU:** this is Espressif's own way to run ESP-IDF tests without a board (`pytest.mark.qemu` with pytest-embedded). The only addition is the sim console that feeds fake sensors.
 - **Faking at the lowest layer:** Zephyr's I2C emulators work the same way as my INA219 fake. The real driver runs unchanged and talks to a fake chip's registers. In the discussion on Memfault's Renode testing post, someone who ported the Pebble firmware to QEMU says they had to write alternate drivers and service layers for it too.
-- **A fake radio between two emulated boards:** Renode does this with its "wireless medium", including dropping packets on purpose. Renode can't run the ESP32, so the test does the same job at the message level.
+- **A fake radio between two emulated boards:** Renode connects emulated boards through a virtual wireless medium (802.15.4 or BLE), and can lose packets based on range. Renode has the Espressif CPU cores, but I didn't find a ready-made ESP32 platform for it, and nothing for Wi-Fi or ESP-NOW, so the test does the same job at the message level.
 - **Ack, resend and sequence numbers on top of ESP-NOW:** Espressif's ESP-NOW guide says delivery to the application isn't guaranteed, and recommends exactly this: ack received data, resend when the ack times out, and use a sequence number to drop duplicates.
-- **Why not Wokwi:** Wokwi simulates the ESP32 down to the pins, with Wi-Fi and sensor parts, which QEMU can't. But its CI needs an account token, the free plan has a monthly minute limit, and the simulator runs as their hosted service. QEMU runs anywhere with no account, which matters for whoever takes this over. Wokwi could still be added later for pin-level tests.
+- **Why not Wokwi:** Wokwi simulates the ESP32 down to the pins, with Wi-Fi and sensor parts, which QEMU can't. But its CI needs an account token, its CI minutes are capped per month by plan, and the simulation normally runs on Wokwi's servers. QEMU runs anywhere with no account, which matters for whoever takes this over. Wokwi could still be added later for pin-level tests.
 
 ## If someone else picks this up
 
 - The branches are on my fork (BE-PH-5). If the team wants them under the zotbins organization, GitHub's repo transfer keeps the history, and old links redirect. After that, update the `ZBC2_REPO` line in the camera module repo's CI.
 - Tested with ESP-IDF 5.5.1 and 6.1.1, Espressif QEMU `esp_develop_9.2.2_20260417`, pytest-embedded 2.9.3, clang-format 18.
-- Everything QEMU-only sits behind a Kconfig switch (`ZB_SIM_SENSORS`, `ZB_SIM_INA219`, `ZB_LINK_SIM`, all in `sdkconfig.qemu`). Deleting `sdkconfig.qemu` and those `#if` blocks gives back plain firmware. Nothing in the real-board path depends on the tests.
+- Everything QEMU-only sits behind a Kconfig switch (`ZB_SIM_SENSORS`, `ZB_SIM_INA219`, `ZB_LINK_SIM`, all in `sdkconfig.qemu`). Deleting `sdkconfig.qemu` and those `#if` blocks gives back the firmware with no sim code in it. Nothing in the real-board path depends on the tests.
 
 ## Questions I still have
 

@@ -12,7 +12,8 @@
 // every frame on the air:
 //   'Z' 'B' | version | type | seq (2 bytes, little endian) | payload length | payload | crc16 (2 bytes)
 // the crc covers everything before it. a board drops frames with a bad crc or a different version,
-// so a firmware that changed the format without bumping the version still can't be misread
+// so if an existing message changes and the version gets bumped, an old board drops the new frames
+// instead of misreading them. forget the bump and only a change in a message's size gets caught (length check)
 
 #include <stdbool.h>
 #include <stddef.h>
