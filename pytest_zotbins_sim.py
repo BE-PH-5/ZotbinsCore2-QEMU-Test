@@ -4,11 +4,14 @@ import pexpect
 import pytest
 from pytest_embedded import Dut
 
+import zb_link_proto as zl
+
 
 def send(dut: Dut, line: str) -> None:
-    # type one command and wait for the firmware to say it got it
+    # type one command and wait for the firmware to say it got that command
+    # (matching the command name too, so a leftover "SIM ok" from an earlier command can't fool it)
     dut.write(line)
-    dut.expect(r'SIM ok', timeout=5)
+    dut.expect('SIM ok ' + line.split()[0], timeout=5)
 
 
 def boot(dut: Dut) -> None:
@@ -86,3 +89,85 @@ def test_power_reverse_current_and_dead_board(dut: Dut) -> None:
     dut.expect(r'in: 12\.000 V  -200\.0 mA', timeout=15)
     dut.expect_exact("stage 'power_out' failed: ESP_ERR_NOT_FOUND", timeout=5)
     dut.expect(r'item 1  fullness 46%', timeout=5)   # a dead power board doesn't lose the item
+
+
+# camera module link (zb_link). the test plays the camera module: it reads the frames the main controller
+# prints as "LINK> <hex>" and answers with "link <hex>", which is what the radio would deliver
+# the frame format comes from zb_link_proto.py, written separately from the c code, so a mismatch fails here
+
+
+def deliver(dut: Dut, frame: bytes) -> None:
+    # the radio delivers a frame. no waiting for "SIM ok link": the link task can answer before the console does
+    zl.send_frame(dut, frame)
+
+
+def item_and_photo_request(dut: Dut, item: int) -> dict:
+    # drop one item through the beam and catch the photo request it causes
+    # bin_task runs at a higher priority than the console, so the request can print before "SIM ok beam":
+    # that's why this doesn't wait for "SIM ok beam" first
+    send(dut, 'dist 450 450 450 450 450')
+    dut.write('beam 50')
+    _, req = zl.next_frame(dut)
+    assert req['type'] == zl.PHOTO_REQ and req['item'] == item, req
+    return req
+
+
+@pytest.mark.qemu
+@pytest.mark.parametrize('target', ['esp32'], indirect=True)
+def test_camera_request_ack_and_result(dut: Dut) -> None:
+    boot(dut)
+    req = item_and_photo_request(dut, 1)
+    deliver(dut, zl.ack(seq=1, acked_seq=req['seq']))
+    dut.expect_exact('item 1 photo request acked (try 1)', timeout=5)
+    dut.expect(r'item 1  fullness 46%', timeout=10)       # the item goes on through the other stages
+
+    # later the class comes back from the server through the camera module
+    res = zl.result(seq=2, item=1, status=zl.RESULT_OK, class_id=2, confidence=87, jpeg_bytes=5120)
+    deliver(dut, res)
+    _, ack = zl.next_frame(dut)
+    assert ack['type'] == zl.ACK and ack['acked_seq'] == 2, ack    # main acks the result so the camera stops resending
+    dut.expect_exact('item 1  class 2  (87%)  photo 5120 bytes', timeout=5)
+
+    # the radio delivers the same result twice: logged once, acked again
+    deliver(dut, res)
+    _, ack = zl.next_frame(dut)
+    assert ack['acked_seq'] == 2, ack
+    dut.expect_exact('item 1 result came in again, already have it', timeout=5)
+
+
+@pytest.mark.qemu
+@pytest.mark.parametrize('target', ['esp32'], indirect=True)
+def test_camera_retry_then_give_up(dut: Dut) -> None:
+    boot(dut)
+    # item 1: the first request gets lost, the resend has the same seq and gets acked
+    req = item_and_photo_request(dut, 1)
+    dut.expect_exact('item 1 no ack on try 1 of 3', timeout=5)
+    _, again = zl.next_frame(dut)
+    assert again == req, (again, req)                    # same item, same seq: a resend, not a new request
+    deliver(dut, zl.ack(seq=1, acked_seq=req['seq']))
+    dut.expect_exact('item 1 photo request acked (try 2)', timeout=5)
+    dut.expect(r'item 1  fullness 46%', timeout=10)
+
+    # item 2: the camera module never answers. the stage gives up but the item is still counted
+    item_and_photo_request(dut, 2)
+    dut.expect_exact('item 2 no ack on try 3 of 3', timeout=10)
+    dut.expect_exact("stage 'camera' failed: ESP_ERR_TIMEOUT", timeout=5)
+    dut.expect(r'item 2  fullness 46%', timeout=10)
+
+
+@pytest.mark.qemu
+@pytest.mark.parametrize('target', ['esp32'], indirect=True)
+def test_link_drops_bad_frames(dut: Dut) -> None:
+    boot(dut)
+    good = zl.ack(seq=5, acked_seq=1)
+    broken = good[:-1] + bytes([good[-1] ^ 0xFF])                       # crc no longer matches
+    deliver(dut, broken)
+    dut.expect_exact('dropped a frame: ESP_ERR_INVALID_CRC', timeout=5)
+
+    newer = zl.encode(zl.ACK, 6, bytes([1, 0]), version=2)              # a board on a newer format
+    deliver(dut, newer)
+    dut.expect_exact('dropped a frame: ESP_ERR_INVALID_VERSION', timeout=5)
+
+    dut.write('link ' + '00' * 251)                                      # one byte over the esp-now limit
+    dut.expect_exact('dropped a frame: 502 hex chars (max 250 bytes)', timeout=5)
+    dut.expect_exact('SIM err link', timeout=5)

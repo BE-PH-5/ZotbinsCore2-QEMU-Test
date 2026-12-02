@@ -27,6 +27,7 @@
 #include "ble_link.h"
 #include "bin_types.h"
 #include "board_pins.h"
+#include "camera_link.h"
 #include "fullness_sensor.h"
 #include "power_sensor.h"
 #include "usage_sensor.h"
@@ -57,6 +58,19 @@ static const char *TAG = "bin";
  * of writing to it, and carries valid_bit 0.
  */
 static const bin_stage_t k_stages[] = {
+#if CONFIG_ZB_CAMERA_LINK
+    // first, so the photo request goes out right when the item passes the beam. it only waits for the
+    // camera module's ack, the class comes back later (see camera_link.c). off by default until the
+    // camera module exists (Kconfig ZB_CAMERA_LINK), the qemu build turns it on
+    {
+        .name = "camera",
+        .init = camera_stage_init,
+        .run = camera_stage_run,
+        .pre_delay_ms = 0,
+        .required = false,
+        .valid_bit = BIN_VALID_IMAGE,
+    },
+#endif
     {
         .name = "fullness",
         .init = fullness_stage_init,

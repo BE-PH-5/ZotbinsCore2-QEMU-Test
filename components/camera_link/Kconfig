@@ -1,0 +1,28 @@
+menu "ZotBins camera module link"
+
+config ZB_CAMERA_LINK
+    bool "Ask the camera module for a photo of each item (ESP-NOW)"
+    default n
+    help
+        adds the "camera" stage: after each item it sends a photo request to
+        the camera module and logs the class that comes back. off by default
+        so a real board behaves exactly like before until the camera module
+        exists (no esp-now, no wait per item). the qemu build turns it on.
+        the code is compiled either way, so the build check still covers it
+
+config ZB_CAMERA_ACK_TIMEOUT_MS
+    int "How long to wait for the camera to ack a photo request (ms)"
+    depends on ZB_CAMERA_LINK
+    default 300
+    range 50 10000
+    help
+        esp-now usually answers in a few ms. the qemu build raises this
+        because the test passes every frame between the two emulators by hand
+
+config ZB_CAMERA_TRIES
+    int "How many times to send a photo request before giving up"
+    depends on ZB_CAMERA_LINK
+    default 3
+    range 1 10
+
+endmenu

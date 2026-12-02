@@ -1,0 +1,21 @@
+menu "ZotBins link (main controller <-> camera module)"
+
+config ZB_LINK_SIM
+    bool "Fake radio over the serial console (QEMU only)"
+    default n
+    help
+        qemu has no wi-fi radio, so esp-now can't run there. with this on,
+        frames go out as "LINK> <hex>" lines on the console and come back in
+        with the "link <hex>" console command, and the test passes them
+        between the two emulated boards. leave this off for real boards
+
+config ZB_LINK_PEER_MAC
+    string "MAC address of the other board"
+    default "FF:FF:FF:FF:FF:FF"
+    depends on !ZB_LINK_SIM
+    help
+        who esp-now sends to. the default is broadcast, which works for a
+        bench test but every board in range hears it. put the other
+        board's station mac here once the boards exist
+
+endmenu

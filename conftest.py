@@ -19,9 +19,5 @@ qemu_app.live_print_call = _call_via_python           # swap it in for this test
 
 
 def pytest_configure(config):                         # pytest calls this once at startup
-    config.addinivalue_line('markers', 'qemu: test runs in QEMU instead of on a board')   # register @pytest.mark.qemu, so no "Unknown mark" warning
-
-
-def pytest_configure(config):                         # pytest calls this once at startup
     config.addinivalue_line('markers', 'qemu: test runs in QEMU, not on a board')     # register our marker (silences "Unknown pytest.mark.qemu")
     config.addinivalue_line('filterwarnings', 'ignore::pytest.PytestExperimentalApiWarning')   # hide the plugin's harmless "record_xml_attribute is experimental" note

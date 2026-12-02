@@ -7,6 +7,7 @@
 //   dist none                clear the queue so the next pings time out
 //   power <in|out> <bus_mV> <current_mA>   what the fake ina219 on that v/i board sees
 //   power <in|out> none      that ina219 stops answering on i2c
+//   link <hex>               a frame "arrived over the radio" from the camera module (the test is the radio)
 // every command answers with "SIM ok ..." or "SIM err ..." so a test knows it landed
 
 #include "sim_console.h"
@@ -26,6 +27,7 @@
 #include "fullness_sensor.h"
 #include "power_sensor.h"
 #include "usage_sensor.h"
+#include "zb_link.h"
 
 // fake clock for beam edges, in us. starts at 10 s so it never looks like boot time
 // using my own clock makes the timing exact, so tests don't depend on how fast qemu runs
@@ -127,12 +129,28 @@ static void handle_line(char *line)
     }
 #endif
 
+#if CONFIG_ZB_LINK_SIM
+    if (strcmp(cmd, "link") == 0)
+    {
+        // the reply that matters comes from the link task (a LINK> line), this just says the frame landed
+        char *hex = strtok(NULL, " ");
+        if (hex == NULL || zb_link_sim_rx_hex(hex) != ESP_OK)
+        {
+            printf("SIM err link\n");
+            return;
+        }
+        printf("SIM ok link\n");
+        return;
+    }
+#endif
+
     printf("SIM err unknown '%s'\n", cmd);
 }
 
 static void sim_console_task(void *arg)
 {
-    char line[128];
+    // big enough for "link " plus a full 250 byte frame in hex
+    static char line[2 * ZB_LINK_MAX_FRAME + 16];
     printf("SIM ready\n");
     while (fgets(line, sizeof line, stdin) != NULL)
     {
@@ -145,10 +163,10 @@ static void sim_console_task(void *arg)
 void sim_console_start(void)
 {
     // the console has no rx driver by default, so install one and point stdin at it
-    uart_driver_install(UART_NUM_0, 256, 0, 0, NULL, 0);
+    uart_driver_install(UART_NUM_0, 1024, 0, 0, NULL, 0);
     uart_vfs_dev_use_driver(UART_NUM_0);
     setvbuf(stdin, NULL, _IONBF, 0);
-    xTaskCreate(sim_console_task, "sim_console", 3072, NULL, 4, NULL);
+    xTaskCreate(sim_console_task, "sim_console", 4096, NULL, 4, NULL);
 }
 
 #else

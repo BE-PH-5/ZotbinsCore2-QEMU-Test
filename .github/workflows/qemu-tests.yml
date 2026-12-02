@@ -18,7 +18,7 @@ jobs:
           pip install "pytest-embedded-idf~=2.0" "pytest-embedded-qemu~=2.0"
           idf.py -DSDKCONFIG_DEFAULTS="sdkconfig.defaults;sdkconfig.qemu" set-target esp32
           idf.py build
-          pytest pytest_zotbins_sim.py --embedded-services idf,qemu --target esp32 --app-path . --junitxml=report.xml -o junit_family=xunit1
+          pytest pytest_zotbins_sim.py --embedded-services idf,qemu --target esp32 --app-path . -v --junitxml=report.xml -o junit_family=xunit1
 
       - name: Save test report and QEMU logs
         if: always()

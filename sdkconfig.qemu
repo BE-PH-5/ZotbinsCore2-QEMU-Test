@@ -4,3 +4,9 @@ CONFIG_BT_ENABLED=n
 CONFIG_ZB_SIM_SENSORS=y
 # fake ina219 power sensors in firmware (turn off once qemu has an ina219 model)
 CONFIG_ZB_SIM_INA219=y
+# fake radio for the camera module link: frames go over the console and the test passes them along
+CONFIG_ZB_LINK_SIM=y
+# camera stage on (it's off by default on real boards until the camera module exists)
+CONFIG_ZB_CAMERA_LINK=y
+# the test relays every frame by hand, so give the ack more time than real esp-now needs
+CONFIG_ZB_CAMERA_ACK_TIMEOUT_MS=1000
